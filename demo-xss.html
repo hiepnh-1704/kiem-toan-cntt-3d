@@ -1,0 +1,80 @@
+<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Demo XSS cho lớp · innerHTML vs textContent</title>
+<style>
+:root{--bg:#0b1020;--pan:#10162a;--line:rgba(255,255,255,.12);--tx:#e8ecf6;--mut:#9aa6c2;--acc:#f2c14e;--bad:#ff6b6b;--ok:#7bd389}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.6 "Segoe UI",system-ui,Arial,sans-serif;padding:24px}
+h1{font-size:20px;margin:0 0 4px}.sub{color:var(--mut);margin-bottom:18px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+button{background:#1a2338;color:var(--tx);border:1px solid var(--line);border-radius:9px;padding:9px 13px;font:inherit;cursor:pointer}
+button.att{border-color:var(--bad)}button.fix{border-color:var(--ok)}button.on{background:var(--acc);color:#1a1406;font-weight:700}
+.wrap{display:grid;grid-template-columns:1fr;gap:14px;max-width:900px}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h2{font-size:14px;margin:0 0 10px;display:flex;gap:8px;align-items:center}
+.tag{font-size:11px;padding:2px 8px;border-radius:99px}.tag.bad{background:rgba(255,107,107,.18);color:var(--bad)}.tag.ok{background:rgba(123,211,137,.18);color:var(--ok)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}td{border-top:1px solid var(--line);padding:7px 9px;vertical-align:top}td:first-child{font-weight:600;width:55%}
+#alarm{display:none;margin:12px 0 0;padding:10px 12px;border-radius:9px;background:rgba(255,107,107,.15);border:1px solid var(--bad);color:#ffd4d4;font-weight:600}
+code{background:#0c1324;padding:1px 6px;border-radius:5px;color:#ffd98a;font-size:12.5px}
+.note{color:var(--mut);font-size:13px;margin-top:10px}
+</style></head>
+<body>
+<h1>Bản đồ khái niệm 3D — Demo lỗ hổng chèn mã (XSS)</h1>
+<div class="sub">Mô phỏng offline cho lớp Kiểm toán CNTT. Mọi payload đều vô hại và trỏ tới <code>example</code>. Không phải trang thật.</div>
+
+<div class="bar">
+  <button id="b1" class="att">① Kẻ tấn công sửa data.js</button>
+  <button id="b2">② Dựng bảng bằng <code>innerHTML</code> (mã hiện tại)</button>
+  <button id="b3" class="fix">③ Áp bản vá <code>textContent</code></button>
+</div>
+
+<div id="alarm">⚠️ onerror đã CHẠY — đây là JavaScript của kẻ tấn công, không phải dữ liệu. Thực tế có thể chuyển hướng, đánh cắp phiên, cài mã đào.</div>
+
+<div class="wrap">
+  <div class="card">
+    <h2>Danh sách khái niệm <span id="mode" class="tag bad">chưa dựng</span></h2>
+    <div id="out"><div class="note">Bấm ① rồi ② để xem kết quả.</div></div>
+  </div>
+</div>
+
+<p class="note">Khác biệt mấu chốt: <code>innerHTML</code> biến chuỗi thành HTML thật (link bấm được, &lt;img onerror&gt; chạy mã) — <code>textContent</code> hiển thị y nguyên thành chữ, mã nằm chết.</p>
+
+<script>
+// Dữ liệu "sạch" ban đầu (rút gọn từ data.js thật)
+const SACH = [
+  {name:"Kiểm toán CNTT", ref:"CĐ1 · 1.1.2", d:"Kiểm tra, đánh giá hệ thống CNTT và kiểm soát liên quan."},
+  {name:"Rủi ro CNTT",     ref:"CĐ1 · 1.3",   d:"Khả năng xảy ra sự kiện ảnh hưởng mục tiêu kiểm toán."},
+  {name:"CAATs",          ref:"CĐ3 · 3.2",   d:"Kỹ thuật kiểm toán có hỗ trợ của máy tính."}
+];
+// Nút độc do "kẻ tấn công" chèn vào data.js
+const DOC = {
+  name:'An toàn thông tin <a href="https://trang-lua-dao.example/login-sav" style="color:#ff5050;font-weight:700">[DEMO – liên kết giả mạo do kẻ tấn công chèn]</a>',
+  ref:"DEMO",
+  d:'Nội dung bình thường <img src=x onerror="document.getElementById(\'alarm\').style.display=\'block\'">'
+};
+let data = SACH.slice();
+const out=document.getElementById("out"), mode=document.getElementById("mode"), alarm=document.getElementById("alarm");
+const b1=document.getElementById("b1"),b2=document.getElementById("b2"),b3=document.getElementById("b3");
+
+b1.onclick=()=>{ data=[...SACH.slice(0,2),DOC,SACH[2]]; b1.classList.add("on");
+  out.innerHTML='<div class="note">Đã chèn nút độc vào data.js. Giờ bấm ② để trang dựng bảng.</div>'; alarm.style.display="none"; };
+
+b2.onclick=()=>{ // === mã HIỆN TẠI của trang (dính lỗi) ===
+  alarm.style.display="none";
+  const tb=document.createElement("table");
+  data.forEach(n=>{ const tr=document.createElement("tr");
+    tr.innerHTML=`<td>${n.name}</td><td>${n.ref}</td><td>${n.d}</td>`;  // SINK
+    tb.appendChild(tr); });
+  out.innerHTML=""; out.appendChild(tb);
+  mode.textContent="innerHTML (dính XSS)"; mode.className="tag bad";
+  b2.classList.add("on"); b3.classList.remove("on"); };
+
+b3.onclick=()=>{ // === bản vá: textContent ===
+  alarm.style.display="none";
+  const tb=document.createElement("table");
+  data.forEach(n=>{ const tr=document.createElement("tr");
+    [n.name,n.ref,n.d].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td);});
+    tb.appendChild(tr); });
+  out.innerHTML=""; out.appendChild(tb);
+  mode.textContent="textContent (an toàn)"; mode.className="tag ok";
+  b3.classList.add("on"); b2.classList.remove("on"); };
+</script></body></html>
